@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: legalos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: legalos
+      POSTGRES_PASSWORD: legalos
+      POSTGRES_DB: legalos
+    ports:
+      - "5434:5432"
+    volumes:
+      - legalos_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  legalos_postgres_data:

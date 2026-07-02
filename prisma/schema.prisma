@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  emailVerified Boolean  @default(false)
+
+  // Forgot-password OTP verification
+  otpCodeHash   String?
+  otpExpiresAt  DateTime?
+  otpAttempts   Int       @default(0)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  companies     Company[]
+  conversations Conversation[]
+  teamMembers   TeamMember[]
+  chatDocuments ChatDocument[]
+}
+
+model Company {
+  id       String @id @default(uuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name       String
+  legalName  String
+  brandName  String?
+  companyType String
+
+  // Government identifiers
+  gstin                  String?
+  pan                     String?
+  cin                     String?
+  tan                     String?
+  msmeRegistration        String?
+  startupIndiaRecognition String?
+  iec                     String?
+  fssai                   String?
+  shopsEstablishment      String?
+  professionalTax         String?
+
+  dateOfIncorporation DateTime?
+  companyStatus       String    @default("active")
+  website             String?
+  email               String?
+  phone               String?
+
+  state   String
+  address String
+  city    String
+  pincode String
+
+  industry String?
+  size     String?
+
+  // Nested onboarding-wizard data (not queried relationally elsewhere)
+  registeredOffice      Json?
+  branches              Json    @default("[]")
+  employees             Json    @default("[]")
+  legalContacts         Json    @default("[]")
+  companyTypeConfig     Json?
+  compliancePreferences Json?
+  onboardingDocuments   Json    @default("[]")
+
+  aiPreferences Json
+
+  setupCompleted   Boolean   @default(false)
+  setupCompletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  directors       Director[]
+  contracts       Contract[]
+  complianceTasks ComplianceTask[]
+  teamMembers     TeamMember[]
+  conversations   Conversation[]
+  vaultDocuments  VaultDocument[]
+  esignEnvelopes  EsignEnvelope[]
+  policies        GeneratedPolicy[]
+  reviewReports   ReviewReport[]
+  notifications   Notification[]
+}
+
+model Director {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  fullName    String
+  din         String
+  pan         String?
+  email       String
+  phone       String
+  designation String
+
+  appointmentDate DateTime?
+  dateOfBirth     DateTime?
+  aadhaarNumber   String?
+  passportNumber  String?
+
+  permanentAddress String
+  city             String
+  state            String
+  pincode          String
+
+  shareholdingPercentage Float?
+  category               String  @default("director")
+  isAuthorizedSignatory  Boolean @default(false)
+  dscStatus              String  @default("not_applicable")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Contract {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  name             String
+  type             String
+  status           String @default("draft")
+  parties          Json
+  value            String?
+  riskScore        Int?
+  expiryDate       DateTime?
+  owner            String
+  tags             Json    @default("[]")
+  currentVersionId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versions      ContractVersion[]
+  vaultDocuments VaultDocument[]
+  esignEnvelopes EsignEnvelope[]
+  reviewReports  ReviewReport[]
+}
+
+model ContractVersion {
+  id         String   @id @default(uuid())
+  contractId String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  versionNumber String
+  content       String
+  clauses       Json
+  aiAnalysis    Json?
+  createdBy     String
+  changeSummary String?
+
+  createdAt DateTime @default(now())
+}
+
+model ComplianceTask {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  type               String
+  title              String
+  description        String
+  deadline           DateTime
+  status             String @default("upcoming")
+  documentsRequired  Json    @default("[]")
+  governmentLink     String?
+  responsibleUserId  String
+  proofUrl           String?
+  completedAt        DateTime?
+
+  createdAt DateTime @default(now())
+}
+
+model TeamMember {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  email       String
+  name        String
+  role        String
+  status      String  @default("pending") // pending | active | suspended
+  inviteToken String? @unique
+
+  invitedAt DateTime  @default(now())
+  joinedAt  DateTime?
+
+  @@unique([companyId, email])
+}
+
+model Conversation {
+  id        String  @id @default(uuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  title       String  @default("New conversation")
+  contextType String?
+  contextId   String?
+  messages    Json    @default("[]")
+  summary     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documents ChatDocument[]
+}
+
+model ChatDocument {
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  name      String
+  mimeType  String
+  size      Int
+  content   Bytes
+  storedAt  DateTime @default(now())
+}
+
+model VaultDocument {
+  id         String    @id @default(uuid())
+  companyId  String
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contractId String?
+  contract   Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  name        String
+  fileType    String
+  folder      String  @default("General")
+  tags        Json    @default("[]")
+  fileSize    Int
+  mimeType    String
+  storagePath String
+  ocrText     String?
+
+  uploadedBy String
+  uploadedAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model EsignEnvelope {
+  id         String    @id @default(uuid())
+  companyId  String
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contractId String?
+  contract   Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  title         String
+  type          String
+  version       Int     @default(1)
+  status        String  @default("draft")
+  signingMode   String  @default("sequential")
+  message       String?
+  sourceContent String?
+
+  tags           Json    @default("[]")
+  verificationId String  @unique
+  documentHash   String?
+
+  createdBy   String
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  completedAt DateTime?
+  expiresAt   DateTime?
+  reminderEvery String  @default("3 days")
+
+  signers     EsignSigner[]
+  auditEvents EsignAuditEvent[]
+}
+
+model EsignSigner {
+  id         String        @id @default(uuid())
+  envelopeId String
+  envelope   EsignEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+
+  name   String
+  email  String
+  role   String
+  order  Int
+  status String @default("waiting")
+
+  token         String    @unique
+  statusAt      DateTime  @default(now())
+  signedAt      DateTime?
+  signatureData String?
+  ip            String?
+  device        String?
+  location      String?
+}
+
+model EsignAuditEvent {
+  id         String        @id @default(uuid())
+  envelopeId String
+  envelope   EsignEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+
+  time     DateTime @default(now())
+  action   String
+  actor    String
+  ip       String?
+  device   String?
+  location String?
+}
+
+model GeneratedPolicy {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  templateId      String
+  name            String
+  content         String
+  variables       Json
+  selectedClauses Json    @default("[]")
+  industry        String
+  companySize     String
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ReviewReport {
+  id         String    @id @default(uuid())
+  companyId  String
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contractId String?
+  contract   Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  documentName     String
+  documentType     String
+  pages            Int     @default(1)
+  overallScore     Int
+  overallRisk      String
+  confidence       Int
+  executiveSummary String
+  data             Json // clauses, missingClauses, risks, recommendations, comparedTo, documentMetadata
+
+  createdBy String
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String
+
+  type      String
+  title     String
+  message   String
+  read      Boolean @default(false)
+  actionUrl String?
+
+  createdAt DateTime @default(now())
+}
